@@ -212,6 +212,9 @@ RUN echo 'extension=redis.so' >> /etc/php/${DEPLOY_PHP_VERSION}/fpm/php.ini
 
 RUN chmod +x /usr/local/bin/docker-entrypoint
 
+COPY docker/app/wait-for-it.sh /wait-for-it.sh
+RUN chmod +x /wait-for-it.sh
+
 ENTRYPOINT ["docker-entrypoint"]
 EXPOSE 9000 6001
 

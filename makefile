@@ -33,7 +33,7 @@ mariadb_bash:
 	$(COMPOSE) exec mariadb bash $(ARGS)
 
 frontend_bash:
-	$(COMPOSE) exec frontend bash $(ARGS)
+	$(COMPOSE) exec frontend sh $(ARGS)
 
 migrate:
 	$(COMPOSE) exec app php artisan migrate $(ARGS)

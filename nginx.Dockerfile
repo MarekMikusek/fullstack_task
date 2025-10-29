@@ -2,38 +2,42 @@ FROM nginx:1.24.0-alpine
 
 WORKDIR /var/www
 
-# If you're in China, or you need to change sources, will be set CHANGE_SOURCE to true in .env.
-RUN apk update \
-    && apk upgrade \
-    && apk add --no-cache openssl \
-    && apk add --no-cache bash \
-    && apk add --no-cache openssh \
-    && apk add --no-cache logrotate \
-    && adduser -D -H -u 1000 -s /bin/bash -Gwww-data www-data
+# Install required packages
+RUN apk update && apk upgrade \
+    && apk add --no-cache openssl bash openssh logrotate \
+    && adduser -D -H -u 1000 -s /bin/bash -G www-data www-data
 
+# Build args for upstream services
 ARG FRONTEND_UPSTREAM_CONTAINER=frontend
 ARG FRONTEND_UPSTREAM_PORT=3000
-
 ARG PHP_UPSTREAM_CONTAINER=app
 ARG PHP_UPSTREAM_PORT=9000
-
 ARG WEBSOCKET_UPSTREAM_CONTAINER=app
 ARG WEBSOCKET_UPSTREAM_PORT=6001
 
-# Set upstream conf and remove the default conf
-RUN echo "upstream frontend-upstream { server ${FRONTEND_UPSTREAM_CONTAINER}:${FRONTEND_UPSTREAM_PORT}; }" >> /etc/nginx/conf.d/upstream.conf
-RUN echo "upstream php-upstream { server ${PHP_UPSTREAM_CONTAINER}:${PHP_UPSTREAM_PORT}; }" >> /etc/nginx/conf.d/upstream.conf \
-    && rm /etc/nginx/conf.d/default.conf
+# Create upstream config
+RUN echo "upstream frontend-upstream { server ${FRONTEND_UPSTREAM_CONTAINER}:${FRONTEND_UPSTREAM_PORT}; }" > /etc/nginx/conf.d/upstream.conf && \
+    echo "upstream php-upstream { server ${PHP_UPSTREAM_CONTAINER}:${PHP_UPSTREAM_PORT}; }" >> /etc/nginx/conf.d/upstream.conf
 
-COPY ./docker/nginx/startup.sh /opt/startup.sh
+# Remove default NGINX site
+RUN rm -f /etc/nginx/conf.d/default.conf
 
-COPY docker/nginx/nginx.conf /etc/nginx/
-RUN mkdir -p /etc/nginx/sites-available/
+# Copy custom configs
+COPY docker/nginx/nginx.conf /etc/nginx/nginx.conf
+COPY docker/nginx/sites/default.conf /etc/nginx/sites-available/default.conf
+
+# Enable site
+RUN mkdir -p /etc/nginx/sites-enabled && \
+    ln -sf /etc/nginx/sites-available/default.conf /etc/nginx/sites-enabled/default.conf
+
+# Copy SSL certs and public assets
 COPY docker/nginx/ssl/ /etc/nginx/ssl/
+COPY --chown=www-data:www-data public /var/www/public
 
-COPY --chown=docker:docker public .
+# Startup script
+COPY ./docker/nginx/startup.sh /opt/startup.sh
+RUN chmod +x /opt/startup.sh && sed -i 's/\r$//' /opt/startup.sh
 
-RUN sed -i 's/\r//g' /opt/startup.sh
-CMD ["/bin/bash", "/opt/startup.sh"]
+CMD ["/opt/startup.sh"]
 
 EXPOSE 80 443

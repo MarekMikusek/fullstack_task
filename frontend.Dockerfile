@@ -14,6 +14,7 @@ COPY --chown=node:node frontend/package.json frontend/yarn.lock ./
 
 RUN yarn cache clean
 RUN yarn install
+RUN yarn add axios
 
 COPY --chown=node:node frontend/src src/
 COPY --chown=node:node frontend/vite.config.ts frontend/tsconfig.json frontend/tsconfig.node.json frontend/tsconfig.app.json frontend/index.html ./
